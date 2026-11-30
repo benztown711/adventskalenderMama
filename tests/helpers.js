@@ -31,4 +31,28 @@ async function openDoor(page, n) {
   await expect(page.locator("#overlay")).toBeVisible({ timeout: 8000 });
 }
 
-module.exports = { APP, openAt, door, solveGame, openDoor };
+/** Klickbare Kontur des Puzzleteils, das gerade auf Platz k liegt (Spec 005) */
+const puzzleSlot = (page, k) => page.locator(`#puzBoard .zp[data-slot="${k}"] .edge`);
+const puzzlePiece = (page, p) => page.locator(`#puzBoard .zp[data-p="${p}"] .edge`);
+
+/** Löst das Abschluss-Puzzle (Spec 005) mit echten Klicks: Platz für Platz das richtige Teil herantauschen. */
+async function solvePuzzle(page) {
+  for (let k = 0; k < 24; k++) {
+    const piece = await page.evaluate(() => PZ.slot.map((s, p) => [s, p]).sort((a, b) => a[0] - b[0]).map(x => x[1]));
+    if (piece[k] === k) continue;
+    await puzzleSlot(page, k).click();
+    await puzzlePiece(page, k).click();
+  }
+}
+
+/** Letztes Türchen öffnen, schließen und das Puzzle lösen, bis das Finale da ist. */
+async function openLastDoorAndSolve(page) {
+  await page.evaluate(() => { for (let n = 1; n <= 23; n++) opened.add(n); refresh(); });
+  await openDoor(page, 24);
+  await page.locator("#close").click();
+  await expect(page.locator("#puz")).toBeVisible();
+  await solvePuzzle(page);
+  await expect(page.locator("#finale")).toBeVisible({ timeout: 8000 });
+}
+
+module.exports = { APP, openAt, door, solveGame, openDoor, solvePuzzle, openLastDoorAndSolve, puzzleSlot, puzzlePiece };
