@@ -4,15 +4,7 @@ Ziel: Bis **Do, 26.11.** alle Aufnahmen im Kasten. Ein Nachmittag reicht, wenn a
 
 ## Vorher entscheiden (mit Lenny)
 
-**1. Der geheime Satz.** Am besten genau 24 Buchstaben, dann gibt es jeden Tag einen. Vorschläge:
-
-| Satz | Buchstaben |
-|---|---|
-| ICH HAB DICH SO DOLL LIEB MAMA | 24 |
-| DU BIST MEINE LIEBLINGSMAMA | 24 |
-| ICH HAB DICH LIEB BIS ZUM MOND | 24 |
-
-Oder Lenny erfindet einen eigenen. Eintragen in `index.html` bei `SECRET`.
+**1. Der geheime Satz.** Entschieden: **UNSERE FAMILIE IST DAS BESTE** (24 Buchstaben, einer pro Tag). Steht in `index.html` bei `SECRET`.
 
 **2. Lennys Handschrift.** Lenny schreibt den Satz auf weißes Papier: dicker schwarzer Filzstift, jeder Buchstabe groß in ein eigenes Kästchen (ca. 3 × 3 cm), mit Abstand. Doppelte Buchstaben jedes Mal neu schreiben. Bei Tageslicht von oben ohne Schatten fotografieren und an Claude schicken; die Buchstaben werden ausgeschnitten und als `assets/schrift/01.png`, `02.png` ... abgelegt.
 
