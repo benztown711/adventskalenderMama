@@ -408,11 +408,15 @@
         select(+bt.dataset.bbBlk);
         api.sound("tap"); api.message("Jetzt ein Feld antippen.");
       });
+      // Angetipptes Feld = oberstes Plätzchen des Blocks (links in der obersten Reihe).
+      // So landet auch ein Block mit leerer Ecke oben links genau dort, wo man hintippt.
+      const anchorOf = bi => blocks[bi].shape[0];
       board.addEventListener("click", e => {
         const bt = e.target.closest(".bb-cell");
         if (!bt || locked) return;
         if (sel < 0) { api.message("Tippe zuerst einen Block an."); return; }
-        tryPlace(sel, +bt.dataset.r, +bt.dataset.c);
+        const [ar, ac] = anchorOf(sel);
+        tryPlace(sel, +bt.dataset.r - ar, +bt.dataset.c - ac);
       });
 
       // ---------- Ziehen ----------
@@ -471,8 +475,8 @@
           if (tdone.every(Boolean)) return [];
           const s = solve(rows, usedMask(), doneMask(), blocks, targets, 1500000);
           if (!s.found) return ["#gameRestart"];
-          const m = s.plan[0];
-          return [`#gameStage [data-bb-blk="${m.b}"]`, `#gameStage [data-bb-cell="${m.r0},${m.c0}"]`];
+          const m = s.plan[0], [ar, ac] = anchorOf(m.b);
+          return [`#gameStage [data-bb-blk="${m.b}"]`, `#gameStage [data-bb-cell="${m.r0 + ar},${m.c0 + ac}"]`];
         },
         // für Tests: alle erlaubten Züge des aktuellen Zustands und ob danach noch lösbar
         moves() {
@@ -483,7 +487,8 @@
             let d = doneMask(); for (let j = 0; j < targets.length; j++) if (res.tm >> j & 1) d |= 1 << j;
             const all = d === (1 << targets.length) - 1;
             const s = all ? { found: true } : solve(res.rows, usedMask() | 1 << bi, d, blocks, targets, 150000);
-            out.push({ b: bi, r: p.r0, c: p.c0, solvable: s.found || !!s.exceeded });
+            const [ar, ac] = anchorOf(bi);
+            out.push({ b: bi, r: p.r0 + ar, c: p.c0 + ac, solvable: s.found || !!s.exceeded });
           }); });
           return out;
         },

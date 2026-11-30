@@ -36,7 +36,7 @@
 @keyframes pf-hop { 0% { transform: translate(-50%, -30%) scale(.6); } 100% { transform: translate(-50%, -50%); } }
 @media (prefers-reduced-motion: reduce) {
   .pf-cell.pf-out svg, .pf-cell.pf-bump svg, .pf-cell.pf-hit svg, .pf-heart.lost.pop, .pf-board.pf-clear .pf-pup { animation: none; }
-  .pf-cell.pf-out { display: none; }
+  .pf-cell.pf-out { visibility: hidden; }
 }`;
   if (!document.getElementById("pf-style")) {
     const st = document.createElement("style"); st.id = "pf-style"; st.textContent = css; document.head.appendChild(st);
@@ -122,14 +122,18 @@
       const board = wrap.querySelector(".pf-board"), hearts = wrap.querySelectorAll(".pf-heart"), count = wrap.querySelector(".pf-count");
       board.insertAdjacentHTML("beforeend", `<div class="pf-pup" aria-hidden="true">${api.pup(api.FURS[day % 4], { hat: true })}</div>`);
 
+      // Jedes Feld bekommt eine feste Rasterposition. Sonst rücken nach dem Entfernen eines Pfeils
+      // alle folgenden Felder auf und Bild und Spiellogik passen nicht mehr zusammen.
+      const at = i => `grid-row:${Math.floor(i / N) + 1};grid-column:${i % N + 1}`;
+      const hole = i => `<div class="pf-hole" style="${at(i)}"></div>`;
       const pieceAt = new Map();
       for (const p of lvl.pieces) p.cells.forEach(i => pieceAt.set(i, p.id));
       const btns = new Map(lvl.pieces.map(p => [p.id, []]));
       for (let i = 0; i < N * N; i++) {
         const pid = pieceAt.get(i);
-        if (pid === undefined) { board.insertAdjacentHTML("beforeend", `<div class="pf-hole"></div>`); continue; }
+        if (pid === undefined) { board.insertAdjacentHTML("beforeend", hole(i)); continue; }
         const p = lvl.pieces[pid], idx = p.cells.indexOf(i), b = document.createElement("button");
-        b.type = "button"; b.className = "pf-cell"; b.dataset.arrow = pid;
+        b.type = "button"; b.className = "pf-cell"; b.dataset.arrow = pid; b.dataset.i = i; b.style.cssText = at(i);
         if (idx === p.cells.length - 1) b.dataset.head = "1";
         b.setAttribute("aria-label", `Pfeil nach ${NAMES[p.d]}, Reihe ${Math.floor(i / N) + 1}, Spalte ${i % N + 1}`);
         b.innerHTML = cellSVG(p, idx);
@@ -153,7 +157,7 @@
             b.disabled = true; b.removeAttribute("data-arrow"); b.removeAttribute("data-head"); b.classList.remove("g-hint");
             b.style.setProperty("--dx", dc * ahead); b.style.setProperty("--dy", dr * ahead);
             b.classList.add("pf-out");
-            later(() => b.remove(), 650);
+            later(() => { b.insertAdjacentHTML("afterend", hole(+b.dataset.i)); b.remove(); }, 650);
           }
           api.sound("ok"); upd();
           if (!alive.size) { board.classList.add("pf-clear"); locked = true; api.win(); }
