@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openAt, door, openDoor } = require("./helpers");
+const { openAt, door, openDoor, solvePuzzle } = require("./helpers");
 
 // Spec: specs/001-puzzle-finale-musik.md
 
@@ -56,13 +56,16 @@ test("AK4: Pop-up zeigt Puzzleteil und Buchstaben", async ({ page }) => {
   await expect(page.locator("#overlay .gain .letter")).toHaveText(expected);
 });
 
-test("AK5: letztes Türchen startet das Finale", async ({ page }) => {
+test("AK5: letztes Türchen führt über das Puzzlespiel (Spec 005) zum Finale", async ({ page }) => {
   await openAt(page, "2026-12-24T09:00:00");
   await page.evaluate(() => { for (let n = 1; n <= 23; n++) opened.add(n); refresh(); });
   await openDoor(page, 24);
   await expect(page.locator("#close")).toHaveText("Zu deiner Überraschung");
   await page.locator("#close").click();
-  await expect(page.locator("#finale")).toBeVisible();
+  await expect(page.locator("#puz")).toBeVisible();
+  await expect(page.locator("#finale")).toBeHidden();
+  await solvePuzzle(page);
+  await expect(page.locator("#finale")).toBeVisible({ timeout: 8000 });
   const secret = await page.evaluate(() => SECRET.replace(/\s+/g, ""));
   await expect.poll(async () => (await page.locator("#finSecret .ch").allTextContents()).join("")).toBe(secret);
   await expect(page.locator("#finBoard .pc.got")).toHaveCount(24);
@@ -97,6 +100,8 @@ test("AK7: Musik-Schalter, aus als Standard, bleibt gespeichert", async ({ page 
 });
 
 test("AK8: fehlende Medien ohne sichtbare Fehler", async ({ page }) => {
+  // Foto fehlt: der Browser bekommt für assets/puzzle.jpg nur einen Fehler
+  await page.route("**/assets/puzzle.jpg", route => route.abort());
   await openAt(page, "2026-12-10T12:00:00");
   // Platzhalterbild fürs Puzzle ist gesetzt
   await expect(page.locator("#board image.photo")).toHaveAttribute("href", /^data:image\/svg\+xml/);

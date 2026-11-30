@@ -26,5 +26,5 @@ Mama sammelt jeden Tag ein Puzzleteil eines Familienfotos und einen Buchstaben v
 
 ## Offene Inhalte (liefert Atti/Lenny)
 - Geheimer Satz (ideal 24 Buchstaben)
-- `assets/puzzle.jpg` (Querformat 3:2)
+- `assets/puzzle.jpg` (Querformat, seit Spec 005 im Format 4:3)
 - `assets/finale.mp4` und Clips laut `DREHBUCH.md`

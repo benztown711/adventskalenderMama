@@ -322,7 +322,28 @@ body.fin-open #snow { z-index: 23; }
   .gstage .bb-board, .gstage .wd-board, .gstage .wd-bar { max-width: max(286px, calc(100svh - 400px)); margin-inline: auto; }
 }
 
+/* ---------- Abschluss-Puzzlespiel (Spec 005) ---------- */
+.zboard { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.zp { cursor: pointer; transition: transform .4s cubic-bezier(.3,1.15,.5,1); -webkit-tap-highlight-color: transparent; }
+.zp:focus { outline: none; }
+.zp .edge { fill: transparent; stroke: var(--icing); stroke-width: 2.6; stroke-linejoin: round; transition: stroke-opacity .8s; }
+.zp:focus-visible .edge { stroke: var(--gold); stroke-width: 4.5; }
+.zp.ok { cursor: default; }
+.zp.ok .edge { stroke-opacity: .3; stroke-width: 1.2; }
+.zp.lock { animation: zlock .6s ease-out; }
+@keyframes zlock { 30% { filter: brightness(1.35) drop-shadow(0 0 6px var(--glow)); } }
+.zsel { fill: none; stroke: var(--glow); stroke-width: 5.5; stroke-linejoin: round; pointer-events: none; transition: transform .4s cubic-bezier(.3,1.15,.5,1); filter: drop-shadow(0 0 5px var(--gold)); }
+.zfull { opacity: 0; pointer-events: none; transition: opacity .6s; }
+.zboard.prev .zfull, .zboard.won .zfull { opacity: 1; }
+.zboard.prev .zp { pointer-events: none; }
+.zboard.won .edge { stroke-opacity: 0; }
+.gcard #puzTitle { padding: 0 34px; }
+.gcard .zcount { margin: 0; font: 19px/1 var(--font-hand); color: var(--green); min-height: 1.2em; }
+.gbar button[aria-pressed="true"] { background: var(--ginger); color: #fff; }
+
 @media (prefers-reduced-motion: reduce) {
+  .zp, .zsel, .zfull, .zp .edge { transition: none; }
+  .zp.lock { animation: none; }
   .sh, .overlay, .card, .toast, .inside .pup, .pc, .seams, .finale, .game { transition: none; }
   .win.today, .win.wiggle .sh, .bead, .smoke span, .head-l, .head-r, .blink, .wag, .spark, .pc.new, .ch.new, .confetti, .board .flash, .stars-hud.bump, .g-hint, .gwin .row svg.on { animation: none; }
 }
@@ -345,6 +366,7 @@ body.fin-open #snow { z-index: 23; }
     <button type="button" id="reset">Geöffnete Türchen zurücksetzen</button>
     <button type="button" id="openAll">Alle Türchen bis heute öffnen</button>
     <button type="button" id="testFinale">Finale testen</button>
+    <button type="button" id="testPuzzle">Puzzlespiel testen</button>
   </div>
 
   <div class="house">
@@ -398,6 +420,23 @@ body.fin-open #snow { z-index: 23; }
   </div>
 </div>
 
+<!-- Abschluss-Puzzlespiel: Foto aus 24 gemischten Teilen zusammensetzen -->
+<div class="game" id="puz" hidden role="dialog" aria-modal="true" aria-labelledby="puzTitle">
+  <div class="gcard" id="puzCard" tabindex="-1">
+    <button type="button" class="gx" id="puzClose" aria-label="Puzzle schließen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <h2 id="puzTitle">Setz dein Foto zusammen!</h2>
+    <p class="ggoal">Tipp ein Teil an und dann ein zweites: Die beiden tauschen die Plätze. Sitzt ein Teil richtig, rastet es ein.</p>
+    <div class="board zboard" id="puzBoard" role="group" aria-label="Puzzle mit 24 Teilen"></div>
+    <p class="zcount" id="puzCount" role="status" aria-live="polite"></p>
+    <div class="gbar">
+      <button type="button" id="puzPreview" aria-pressed="false">Vorschau</button>
+      <button type="button" id="puzHelp">Hilfe</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="cardTitle">
   <div class="card">
     <div class="peek" id="peek" aria-hidden="true"></div>
@@ -448,7 +487,7 @@ const FRONT_DOOR = 6;        // Welcher Tag die große Haustür ist (24 ist imme
 const STORE_KEY = "svenja-advent-" + YEAR;
 
 // Puzzle und geheimer Satz
-const PUZZLE_PHOTO = "assets/puzzle.jpg";   // Querformat 3:2. Fehlt die Datei, erscheint ein Platzhalter.
+const PUZZLE_PHOTO = "assets/puzzle.jpg";   // Querformat 4:3 (ganzes Foto, kein Beschnitt). Fehlt die Datei, erscheint ein Platzhalter.
 const HANDWRITING = "assets/schrift/";     // Lennys Buchstaben als 01.png, 02.png ... Fehlen sie, gibt es eine Handschrift-Schrift.
 const SECRET = "ICH HAB DICH SO DOLL LIEB MAMA";   // Ideal: genau 24 Buchstaben (ohne Leerzeichen), einer pro Tag.
 const FINALE_VIDEO = "assets/finale.mp4";   // Großes Abschlussvideo nach dem Puzzle. Fehlt die Datei, wird es einfach weggelassen.
@@ -569,7 +608,7 @@ const DAY_OF_LETTER = []; LETTERS_OF.forEach((ls, d) => ls.forEach(li => (DAY_OF
 const DAY_OF_PIECE = []; for (let d = 1; d <= 24; d++) DAY_OF_PIECE[PIECE_OF[d]] = d;
 
 // Puzzleform: 6 x 4 Teile à 100 Einheiten, Nasen zufällig (aber fest) nach außen oder innen
-const PCOLS = 6, PROWS = 4;
+const PCOLS = 6, PROWS = 4, PW = 100, PH = 112.5;   // Teil 100 x 112,5 Einheiten: Brett 600 x 450 = 4:3
 const HSIGN = [], VSIGN = [];
 (() => {
   const r = rng(2026);
@@ -577,17 +616,18 @@ const HSIGN = [], VSIGN = [];
   for (let y = 0; y < PROWS; y++) VSIGN.push(Array.from({ length: PCOLS - 1 }, () => (r() < .5 ? 1 : -1)));
 })();
 function edge(x0, y0, dx, dy, s) {
-  const P = (u, v) => { v *= s; return `${(x0 + dx * u / 100 - dy / 100 * v).toFixed(1)} ${(y0 + dy * u / 100 + dx / 100 * v).toFixed(1)}`; };
+  const L = Math.hypot(dx, dy);
+  const P = (u, v) => { v *= s; return `${(x0 + dx * u / 100 - dy / L * v).toFixed(1)} ${(y0 + dy * u / 100 + dx / L * v).toFixed(1)}`; };
   if (!s) return `L${P(100, 0)}`;
   return `L${P(34, 0)}C${P(38, 0)} ${P(40, -4)} ${P(37, -10)}C${P(33, -18)} ${P(40, -24)} ${P(50, -24)}C${P(60, -24)} ${P(67, -18)} ${P(63, -10)}C${P(60, -4)} ${P(62, 0)} ${P(66, 0)}L${P(100, 0)}`;
 }
 function piecePath(p) {
-  const r = Math.floor(p / PCOLS), c = p % PCOLS, x = c * 100, y = r * 100;
+  const r = Math.floor(p / PCOLS), c = p % PCOLS, x = c * PW, y = r * PH;
   return `M${x} ${y}` +
-    edge(x, y, 100, 0, r === 0 ? 0 : -HSIGN[r - 1][c]) +
-    edge(x + 100, y, 0, 100, c === PCOLS - 1 ? 0 : VSIGN[r][c]) +
-    edge(x + 100, y + 100, -100, 0, r === PROWS - 1 ? 0 : HSIGN[r][c]) +
-    edge(x, y + 100, 0, -100, c === 0 ? 0 : -VSIGN[r][c - 1]) + "Z";
+    edge(x, y, PW, 0, r === 0 ? 0 : -HSIGN[r - 1][c]) +
+    edge(x + PW, y, 0, PH, c === PCOLS - 1 ? 0 : VSIGN[r][c]) +
+    edge(x + PW, y + PH, -PW, 0, r === PROWS - 1 ? 0 : HSIGN[r][c]) +
+    edge(x, y + PH, 0, -PH, c === 0 ? 0 : -VSIGN[r][c - 1]) + "Z";
 }
 const PIECE_D = Array.from({ length: 24 }, (_, p) => piecePath(p));
 const shutterOf = d => SHUTTERS[(d * 7) % 4];   // gleiche Farbe wie der Fensterladen des Tages
@@ -595,9 +635,9 @@ const shutterOf = d => SHUTTERS[(d * 7) % 4];   // gleiche Farbe wie der Fenster
 // Foto laden, sonst Platzhalter
 let PHOTO = "";
 (() => {
-  const ph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400"><defs><radialGradient id="g" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="#ffd98a"/><stop offset=".55" stop-color="#c77a3a"/><stop offset="1" stop-color="#5a2c10"/></radialGradient></defs><rect width="600" height="400" fill="url(#g)"/>${
-    Array.from({ length: 40 }, (_, i) => { const x = (i * 97) % 600, y = (i * 61) % 400, s = 8 + (i % 5) * 4; return `<path transform="translate(${x} ${y}) scale(${s / 20})" d="M0 6C-6-4-20 0-10 12L0 20 10 12C20 0 6-4 0 6Z" fill="#fff" opacity=".${2 + i % 4}"/>`; }).join("")
-  }<text x="300" y="190" text-anchor="middle" font-family="Georgia,serif" font-size="40" fill="#fff">Hier kommt</text><text x="300" y="240" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="40" fill="#fff">euer Familienfoto</text></svg>`;
+  const ph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450"><defs><radialGradient id="g" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="#ffd98a"/><stop offset=".55" stop-color="#c77a3a"/><stop offset="1" stop-color="#5a2c10"/></radialGradient></defs><rect width="600" height="450" fill="url(#g)"/>${
+    Array.from({ length: 40 }, (_, i) => { const x = (i * 97) % 600, y = (i * 61) % 450, s = 8 + (i % 5) * 4; return `<path transform="translate(${x} ${y}) scale(${s / 20})" d="M0 6C-6-4-20 0-10 12L0 20 10 12C20 0 6-4 0 6Z" fill="#fff" opacity=".${2 + i % 4}"/>`; }).join("")
+  }<text x="300" y="215" text-anchor="middle" font-family="Georgia,serif" font-size="40" fill="#fff">Hier kommt</text><text x="300" y="265" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="40" fill="#fff">euer Familienfoto</text></svg>`;
   PHOTO = "data:image/svg+xml," + encodeURIComponent(ph);
   const img = new Image();
   img.onload = () => { PHOTO = PUZZLE_PHOTO; document.querySelectorAll("image.photo").forEach(i => i.setAttribute("href", PHOTO)); };
@@ -624,10 +664,10 @@ function boardSVG(id, got, { fresh = 0, stagger = false } = {}) {
     const d = DAY_OF_PIECE[p], r = Math.floor(p / PCOLS), c = p % PCOLS;
     const cls = "pc" + (got.has(d) && d !== fresh ? " got" : "") + (d === fresh ? " new" : "");
     const delay = stagger ? `;--d:${(0.15 + ((p * 7) % 24) * 0.09).toFixed(2)}s` : "";
-    pcs += `<g class="${cls}" data-n="${d}" style="--c:${shutterOf(d)}${delay}"><path class="cover" d="${PIECE_D[p]}"/><text x="${c * 100 + 50}" y="${r * 100 + 62}">${d}</text></g>`;
+    pcs += `<g class="${cls}" data-n="${d}" style="--c:${shutterOf(d)}${delay}"><path class="cover" d="${PIECE_D[p]}"/><text x="${c * PW + PW / 2}" y="${r * PH + PH / 2 + 12}">${d}</text></g>`;
   }
   const fl = fresh ? `<path class="flash" d="${PIECE_D[PIECE_OF[fresh]]}"/>` : "";
-  return `<svg viewBox="0 0 600 400" aria-hidden="true"><image class="photo" href="${PHOTO}" width="600" height="400" preserveAspectRatio="xMidYMid slice"/>` +
+  return `<svg viewBox="0 0 600 450" aria-hidden="true"><image class="photo" href="${PHOTO}" width="600" height="450" preserveAspectRatio="xMidYMid slice"/>` +
     `<path class="seams" d="${PIECE_D.join("")}"/>${pcs}${fl}</svg>`;
 }
 function renderBoard(el, got, opts = {}) {
@@ -636,9 +676,9 @@ function renderBoard(el, got, opts = {}) {
   if (opts.fresh) { const g = el.querySelector(".pc.new"); setTimeout(() => g && g.classList.add("got"), 480); }
 }
 function thumbSVG(n) {
-  const p = PIECE_OF[n], x = (p % PCOLS) * 100, y = Math.floor(p / PCOLS) * 100, id = "th" + n;
-  return `<svg class="thumb" viewBox="${x - 26} ${y - 26} 152 152" aria-hidden="true"><defs><clipPath id="${id}"><path d="${PIECE_D[p]}"/></clipPath></defs>` +
-    `<image class="photo" href="${PHOTO}" width="600" height="400" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/><path class="edge" d="${PIECE_D[p]}"/></svg>`;
+  const p = PIECE_OF[n], x = (p % PCOLS) * PW, y = Math.floor(p / PCOLS) * PH, id = "th" + n;
+  return `<svg class="thumb" viewBox="${x - 26} ${y - (152 - PH) / 2} 152 152" aria-hidden="true"><defs><clipPath id="${id}"><path d="${PIECE_D[p]}"/></clipPath></defs>` +
+    `<image class="photo" href="${PHOTO}" width="600" height="450" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/><path class="edge" d="${PIECE_D[p]}"/></svg>`;
 }
 function renderSecret(el, got, { fresh = 0, stagger = false } = {}) {
   el.innerHTML = ""; let li = 0;
@@ -663,6 +703,7 @@ function renderPrize(fresh = 0) {
   $("secret").setAttribute("aria-label", `Geheimer Satz: ${known} von ${LETTERS.length} Buchstaben gefunden`);
   $("count").textContent = n === 24 ? "Alle 24 Teile gefunden!" : `${n} von 24 Teilen gefunden`;
   $("replay").hidden = n < 24;
+  $("replay").textContent = flag("finale") ? "Überraschung nochmal ansehen" : "Puzzle zusammensetzen";
 }
 function now() { if (!DEMO) return new Date(); return demoDay === 0 ? new Date(YEAR, 10, 28, 12) : new Date(YEAR, 11, demoDay, 12); }
 const unlockDate = n => new Date(YEAR, 11, n);
@@ -884,7 +925,7 @@ function hide() {
   o.classList.remove("show");
   o.querySelectorAll("video, audio").forEach(m => m.pause());
   setTimeout(() => (o.hidden = true), 250);
-  if (opened.size === 24 && shownFirst && !flag("finale")) { setTimeout(finale, 450); return; }
+  if (opened.size === 24 && shownFirst && !flag("finale")) { setTimeout(startPuzzle, 450); return; }
   setInert(false); backToDoor();
   if (!shownFirst) return;
   // Neues Teil im Puzzle zeigen
@@ -896,7 +937,7 @@ function hide() {
 }
 $("close").addEventListener("click", hide);
 $("overlay").addEventListener("click", e => { if (e.target.id === "overlay") hide(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("game").hidden) { if (!GAME.done) closeGame(); return; } hide(); hideFinale(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("game").hidden) { if (!GAME.done) closeGame(); return; } if (!$("puz").hidden) { if (!PZ.done) closePuzzle(); return; } hide(); hideFinale(); } });
 
 // ===================== Finale =====================
 function finale() {
@@ -938,7 +979,109 @@ function hideFinale() {
   if (!$("replay").hidden) $("replay").focus({ preventScroll: true }); else backToDoor();
 }
 $("finClose").addEventListener("click", hideFinale);
-$("replay").addEventListener("click", finale);
+$("replay").addEventListener("click", () => (flag("finale") ? finale() : startPuzzle()));
+// ===================== Abschluss-Puzzlespiel (Spec 005) =====================
+const PN = PCOLS * PROWS;
+const PZ = { slot: [], sel: -1, done: false, preview: false, timers: [] };   // slot[Teil] = Platz, auf dem das Teil gerade liegt
+const slotXY = s => [(s % PCOLS) * PW, Math.floor(s / PCOLS) * PH];
+function puzzleShuffle() {
+  let a;
+  do {   // gemischt, aber kein Teil schon richtig
+    a = [...Array(PN).keys()];
+    for (let i = PN - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  } while (a.some((v, i) => v === i));
+  return a;
+}
+function puzzleSVG() {
+  const defs = PIECE_D.map((d, p) => `<clipPath id="zc${p}"><path d="${d}"/></clipPath>`).join("");
+  const pcs = PIECE_D.map((d, p) => `<g class="zp" data-p="${p}" role="button" tabindex="0">` +
+    `<image class="photo" href="${PHOTO}" width="600" height="450" preserveAspectRatio="xMidYMid slice" clip-path="url(#zc${p})"/><path class="edge" d="${d}"/></g>`).join("");
+  return `<svg viewBox="0 0 600 450"><defs>${defs}</defs>${pcs}<path class="zsel" d="" style="display:none"/>` +
+    `<image class="photo zfull" href="${PHOTO}" width="600" height="450" preserveAspectRatio="xMidYMid slice"/></svg>`;
+}
+const puzzleRight = () => PZ.slot.filter((s, p) => s === p).length;
+function placePuzzle() {
+  const board = $("puzBoard");
+  board.querySelectorAll(".zp").forEach(g => {
+    const p = +g.dataset.p, s = PZ.slot[p], [x, y] = slotXY(s), [hx, hy] = slotXY(p), ok = s === p;
+    g.style.transform = `translate(${x - hx}px, ${y - hy}px)`;
+    g.dataset.slot = s;
+    g.classList.toggle("ok", ok);
+    g.setAttribute("aria-label", ok ? `Teil ${p + 1}, sitzt richtig` : `Teil ${p + 1}, liegt auf Platz ${s + 1}`);
+    g.setAttribute("aria-pressed", String(PZ.sel === p));
+    g.tabIndex = ok || PZ.done ? -1 : 0;
+  });
+  const ring = board.querySelector(".zsel");
+  if (PZ.sel < 0) ring.style.display = "none";
+  else {
+    const [x, y] = slotXY(PZ.slot[PZ.sel]), [hx, hy] = slotXY(PZ.sel);
+    ring.setAttribute("d", PIECE_D[PZ.sel]); ring.style.transform = `translate(${x - hx}px, ${y - hy}px)`; ring.style.display = "";
+  }
+  $("puzCount").textContent = PZ.done ? "Geschafft, Mama!" : `${puzzleRight()} von ${PN} Teilen sitzen richtig`;
+}
+function puzzleSwap(a, b) {   // zwei Teile tauschen ihre Plätze
+  [PZ.slot[a], PZ.slot[b]] = [PZ.slot[b], PZ.slot[a]];
+  PZ.sel = -1; placePuzzle();
+  const hit = [a, b].filter(p => PZ.slot[p] === p);
+  hit.forEach(p => { const g = document.querySelector(`#puzBoard .zp[data-p="${p}"]`); g.classList.remove("lock"); void g.getBoundingClientRect(); g.classList.add("lock"); });
+  Music.fx(hit.length ? "ok" : "tap");
+  if (puzzleRight() === PN) puzzleWin();
+}
+function puzzleTap(p) {
+  if (PZ.done) return;
+  if (PZ.preview) { puzzlePreview(false); return; }
+  if (PZ.slot[p] === p) { Music.fx("bad"); return; }   // sitzt schon richtig
+  if (PZ.sel < 0) { PZ.sel = p; Music.fx("tap"); placePuzzle(); }
+  else if (PZ.sel === p) { PZ.sel = -1; placePuzzle(); }
+  else puzzleSwap(PZ.sel, p);
+}
+function puzzlePreview(on) {
+  if (PZ.done) return;
+  PZ.preview = on;
+  $("puzBoard").classList.toggle("prev", on);
+  $("puzPreview").setAttribute("aria-pressed", String(on));
+  clearTimeout(PZ.prevTimer);
+  if (on) PZ.prevTimer = setTimeout(() => puzzlePreview(false), 5000);
+}
+function puzzleHelp() {
+  if (PZ.done) return;
+  puzzlePreview(false);
+  const p = PZ.slot.findIndex((s, i) => s !== i);   // erstes Teil, das falsch liegt
+  if (p < 0) return;
+  puzzleSwap(p, PZ.slot.indexOf(p));                // es nimmt den Platz ein, der ihm gehört
+}
+function puzzleWin() {
+  PZ.done = true; PZ.sel = -1; placePuzzle();
+  $("puzBoard").classList.add("won");
+  Music.fx("win");
+  PZ.timers.push(setTimeout(() => { closePuzzle(true); finale(); }, reduced() ? 700 : 2200));
+}
+function startPuzzle() {
+  PZ.timers.forEach(clearTimeout); PZ.timers = [];
+  Object.assign(PZ, { slot: puzzleShuffle(), sel: -1, done: false, preview: false });
+  const board = $("puzBoard");
+  board.className = "board zboard"; board.innerHTML = puzzleSVG();
+  $("puzPreview").setAttribute("aria-pressed", "false");
+  const g = $("puz"); g.hidden = false; setInert(true);
+  placePuzzle();
+  requestAnimationFrame(() => g.classList.add("show"));
+  $("puzCard").focus({ preventScroll: true });
+}
+function closePuzzle(won = false) {
+  const g = $("puz"); if (g.hidden) return;
+  PZ.timers.forEach(clearTimeout); PZ.timers = []; clearTimeout(PZ.prevTimer);
+  g.classList.remove("show"); g.hidden = true;
+  if (!won) { setInert(false); if (!$("replay").hidden) $("replay").focus({ preventScroll: true }); }
+}
+$("puzBoard").addEventListener("click", e => { const g = e.target.closest(".zp"); if (g) puzzleTap(+g.dataset.p); else if (PZ.preview) puzzlePreview(false); });
+$("puzBoard").addEventListener("keydown", e => {
+  const g = e.target.closest && e.target.closest(".zp");
+  if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); puzzleTap(+g.dataset.p); }
+});
+$("puzPreview").addEventListener("click", () => puzzlePreview(!PZ.preview));
+$("puzHelp").addEventListener("click", puzzleHelp);
+$("puzClose").addEventListener("click", () => closePuzzle());
+
 function confetti() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const cols = ["#ffd98a", "#c0392b", "#2e7d5b", "#6fb7ff", "#ffffff", "#f08a7e"];
@@ -1048,6 +1191,7 @@ if (DEMO) {
   $("reset").addEventListener("click", () => { opened.clear(); flag("finale", false); stars = {}; saveStars(); renderStars(); refresh(); });
   $("openAll").addEventListener("click", () => { for (let n = 1; n <= 24; n++) if (isUnlocked(n)) opened.add(n); refresh(); });
   $("testFinale").addEventListener("click", finale);
+  $("testPuzzle").addEventListener("click", startPuzzle);
   if (!opened.size) [1,2,3,4,6,8].forEach(n => opened.add(n));
 }
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
